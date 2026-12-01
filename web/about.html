@@ -3,13 +3,107 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="How Netcode Arena keeps a server-authoritative game responsive: prediction, reconciliation, interpolation, lag compensation, delta snapshots, and the measured numbers." />
     <title>About the netcode · Netcode Arena</title>
   </head>
   <body class="about">
     <main class="panel prose">
+      <p class="back"><a href="/">← Back to the arena</a></p>
       <h1>About the netcode</h1>
-      <p>Work in progress: this page will explain each technique with diagrams and the measured server numbers.</p>
-      <p><a href="/">Back to the arena</a></p>
+      <p>
+        The server runs the only real copy of the game, 30 times a second. Browsers send what the player
+        pressed, never where their ship is. Everything below exists to make that feel instant anyway.
+        Open the overlay in the game with <kbd>~</kbd>, add latency, and switch each technique off.
+      </p>
+
+      <h2>1. Client prediction</h2>
+      <p>
+        Without it, pressing a key does nothing until the server has answered: one full round trip.
+        With it, the browser moves your ship at once, using the <em>same</em> movement code as the
+        server. The C# code and its TypeScript port are checked against each other bit for bit: 16
+        recorded runs of 300 ticks must give identical numbers in both languages.
+      </p>
+      <figure>
+        <svg viewBox="0 0 640 150" role="img" aria-labelledby="pred-t">
+          <title id="pred-t">Timeline: with prediction the ship moves on the next client tick; without, after a round trip.</title>
+          <g font-family="JetBrains Mono, monospace" font-size="12" fill="#9fb0c8">
+            <text x="10" y="30">Browser</text><text x="10" y="120">Server</text>
+          </g>
+          <line x1="90" y1="26" x2="630" y2="26" stroke="#2de2ff" stroke-opacity=".4" />
+          <line x1="90" y1="116" x2="630" y2="116" stroke="#2de2ff" stroke-opacity=".4" />
+          <circle cx="110" cy="26" r="5" fill="#2de2ff" />
+          <text x="100" y="14" font-size="11" fill="#e8f0ff" font-family="Inter, sans-serif">key + predicted move</text>
+          <line x1="110" y1="26" x2="300" y2="116" stroke="#e8f0ff" stroke-dasharray="4 3" />
+          <text x="150" y="80" font-size="11" fill="#9fb0c8" font-family="Inter, sans-serif">input</text>
+          <circle cx="300" cy="116" r="5" fill="#8b5cff" />
+          <text x="270" y="140" font-size="11" fill="#e8f0ff" font-family="Inter, sans-serif">applied</text>
+          <line x1="300" y1="116" x2="490" y2="26" stroke="#e8f0ff" stroke-dasharray="4 3" />
+          <text x="420" y="80" font-size="11" fill="#9fb0c8" font-family="Inter, sans-serif">snapshot</text>
+          <circle cx="490" cy="26" r="5" fill="#ff3b5c" />
+          <text x="430" y="14" font-size="11" fill="#e8f0ff" font-family="Inter, sans-serif">move without prediction</text>
+        </svg>
+        <figcaption>Measured at 150 ms of simulated round trip (median of 5 key presses, headless Chrome):
+          the ship moves after <strong>15–18 ms</strong> with prediction and <strong>222–229 ms</strong> without.</figcaption>
+      </figure>
+
+      <h2>2. Server reconciliation</h2>
+      <p>
+        Each snapshot says which of your inputs the server has applied. The browser resets your ship to
+        the server's state and replays the inputs that are still in flight. When prediction was right
+        (almost always, since the code is identical) nothing changes on screen; when the server
+        disagreed (a late input, a pickup), the error is folded in over about 100 ms instead of a jump.
+        Switch it off and the ship is pulled back by a round trip's worth of movement 30 times a second.
+      </p>
+
+      <h2>3. Entity interpolation</h2>
+      <p>
+        Other ships are drawn 100 ms in the past, between the two snapshots around that moment. They
+        glide even when snapshots arrive late, bunched up or not at all. Switch it off and they jump
+        from one snapshot to the next, and stutter as soon as you add jitter or loss.
+      </p>
+
+      <h2>4. Lag compensation</h2>
+      <p>
+        Because other ships are drawn in the past, aiming exactly at one means aiming where it
+        <em>was</em>. Every input carries the moment you were looking at; when you fire, the server
+        rewinds the other ships to that moment (at most 200 ms of lag, plus the 100 ms interpolation
+        delay), checks the ray against them and against the walls, then puts them back.
+      </p>
+      <p>
+        Measured with two headless browsers at 150 ms, the target strafing at full speed and the shooter
+        aiming at the drawn target: <strong>every shot hit</strong> with lag compensation in three runs
+        (16/16, 16/16, 11/11), against 36–70 % without.
+      </p>
+
+      <h2>5. What goes over the wire</h2>
+      <p>
+        A hand-written binary format: one snapshot of 8 ships is 120 bytes, or 74 as a delta against
+        the last snapshot your browser acknowledged (the same snapshot is 824 bytes as JSON). Ships far
+        away are not sent. Inputs repeat the last few unacknowledged commands, so a lost message costs
+        nothing.
+      </p>
+
+      <h2>6. Measured on the server</h2>
+      <p>Headless load tester, 60 s per run, MacBook Pro M4 (16 GB) on battery, load generator on the same machine:</p>
+      <table>
+        <thead><tr><th scope="col">Players</th><th scope="col">Tick p50</th><th scope="col">Tick p99</th><th scope="col">Per player</th><th scope="col">Server CPU</th></tr></thead>
+        <tbody>
+          <tr><td>8</td><td>0.06 ms</td><td>0.12 ms</td><td>2.7 KB/s</td><td>7.7 %</td></tr>
+          <tr><td>50</td><td>0.19 ms</td><td>0.29 ms</td><td>2.6 KB/s</td><td>20.6 %</td></tr>
+          <tr><td>200</td><td>0.33 ms</td><td>3.5 ms</td><td>2.7 KB/s</td><td>53.8 %</td></tr>
+        </tbody>
+      </table>
+      <p class="small">A tick has 33.3 ms. CPU is a percentage of one core. Method and raw data:
+        <a href="https://github.com/Mathuverse/netcode-arena/blob/main/docs/perf/README.md" rel="noopener" target="_blank">docs/perf</a>.</p>
+
+      <h2>Anti-cheat, the basic kind</h2>
+      <p>
+        The server never accepts a position: speed comes from its own simulation, one input per tick.
+        It enforces the fire rate, checks line of sight against the walls, caps how far back a shot may
+        rewind, and limits message size and rate.
+      </p>
+
+      <p class="back"><a href="/">← Back to the arena</a> · <a href="https://github.com/Mathuverse/netcode-arena" rel="noopener" target="_blank">Source on GitHub</a></p>
     </main>
     <script type="module" src="/src/about.ts"></script>
   </body>

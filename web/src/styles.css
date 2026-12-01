@@ -215,3 +215,15 @@ button:disabled { opacity: 0.5; cursor: wait; }
   .bar { width: 140px; }
 }
 #scoreboard td.bot { color: var(--muted); }
+
+/* About page */
+.prose h2 { margin-top: 28px; font-size: 20px; }
+.prose p { color: var(--ink); max-width: 68ch; }
+.prose figure { margin: 16px 0; }
+.prose svg { width: 100%; height: auto; background: #070a0f; border: 1px solid rgba(45, 226, 255, 0.15); }
+.prose figcaption, .prose .small { font-size: 13px; color: var(--muted); }
+.prose table { border-collapse: collapse; font: 13px var(--font-mono); margin: 8px 0; }
+.prose th, .prose td { border-bottom: 1px solid var(--line); padding: 6px 12px 6px 0; text-align: left; }
+.prose th { color: var(--muted); font-weight: 400; }
+.prose kbd { font: 13px var(--font-mono); border: 1px solid var(--line); padding: 0 5px; }
+.prose .back { font: 13px var(--font-mono); }
