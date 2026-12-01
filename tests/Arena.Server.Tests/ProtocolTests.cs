@@ -23,7 +23,7 @@ public class ProtocolTests
             new EntityState(-5, 25000, 0, 0, 0, EntityFlags.None),
             null, null, null, null,
         ],
-        Shots = [new ShotWire(0, 1920, 1920, 9000, 1920, 2), new ShotWire(2, 16000, 8000, 100, 100, SnapshotCodec.NoTarget)],
+        Shots = [new ShotWire(0, 1920, 1920, 9000, 1920, 2, 268), new ShotWire(2, 16000, 8000, 100, 100, SnapshotCodec.NoTarget)],
         Kills = [new PairWire(0, 3)],
         PickupsTaken = [new PairWire(2, 1)],
     };

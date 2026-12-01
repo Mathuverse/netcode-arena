@@ -154,3 +154,35 @@ button:disabled { opacity: 0.5; cursor: wait; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Netcode overlay */
+#overlay {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  width: 340px;
+  max-height: calc(100vh - 60px);
+  overflow: auto;
+  padding: 14px 16px;
+  font-size: 13px;
+  z-index: 5;
+}
+#overlay header { display: flex; justify-content: space-between; align-items: center; }
+#overlay header button { padding: 2px 10px; font-size: 18px; line-height: 1; }
+#overlay fieldset { border: 1px solid var(--line); margin: 10px 0 0; padding: 8px 10px; }
+#overlay legend { font: 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding: 0 4px; }
+#overlay label { display: block; margin: 4px 0; }
+#overlay output { float: right; font-family: var(--font-mono); color: var(--cyan); }
+#overlay input[type='range'] { width: 100%; accent-color: var(--cyan); }
+#overlay input[type='checkbox'] { accent-color: var(--cyan); margin-right: 6px; }
+#overlay .presets { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+#overlay .presets button { padding: 6px 8px; font-size: 12px; }
+#overlay .graphs { display: grid; gap: 6px; margin-top: 10px; }
+#overlay .graphs canvas { width: 100%; height: 44px; border: 1px solid rgba(45, 226, 255, 0.15); }
+#overlay .stats { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font: 12px var(--font-mono); margin: 10px 0 0; }
+#overlay .stats dt { color: var(--muted); }
+#overlay .stats dd { margin: 0; text-align: right; }
+.legend-ghosts { font: 12px var(--font-mono); margin: 8px 0 0; }
+.g-server { color: var(--red); }
+.g-pred { color: var(--cyan); }
+.hud-button { pointer-events: auto; padding: 4px 10px; font: 12px var(--font-mono); background: var(--panel); }

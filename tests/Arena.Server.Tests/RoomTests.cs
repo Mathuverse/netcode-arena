@@ -67,3 +67,37 @@ public class RoomTests
         near.ShouldBeLessThan(far);
     }
 }
+
+public class InputQueueTests
+{
+    private static InputMsg Msg(uint seq) => new(0, [new InputCmd(seq, 0, 0, 1, 0, Buttons.None)]);
+
+    [Fact]
+    public void A_queue_that_stays_deep_is_drained_by_one()
+    {
+        var s = new ClientSession(null!, "x");
+        uint seq = 0;
+        s.AddInputs(Msg(++seq));
+        s.AddInputs(Msg(++seq));
+        s.AddInputs(Msg(++seq)); // 3 waiting
+        for (int t = 0; t < ClientSession.QueueDrainTicks + 2; t++)
+        {
+            s.AddInputs(Msg(++seq)); // one arrives per tick, one is taken: stays at 3
+            s.TakeInput();
+        }
+
+        s.InputsDropped.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Duplicates_from_the_redundancy_window_are_ignored()
+    {
+        var s = new ClientSession(null!, "x");
+        s.AddInputs(new InputMsg(0, [new InputCmd(1, 0, 0, 1, 0, Buttons.None), new InputCmd(2, 0, 0, 1, 0, Buttons.None)]));
+        s.AddInputs(new InputMsg(0, [new InputCmd(2, 0, 0, 1, 0, Buttons.None), new InputCmd(3, 0, 0, 1, 0, Buttons.None)]));
+        s.TakeInput()!.Value.Seq.ShouldBe(1u);
+        s.TakeInput()!.Value.Seq.ShouldBe(2u);
+        s.TakeInput()!.Value.Seq.ShouldBe(3u);
+        s.TakeInput().ShouldBeNull();
+    }
+}

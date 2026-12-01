@@ -18,11 +18,43 @@
       </div>
       <div class="hud-bottom">
         <div class="bar"><span id="hud-hp"></span><span id="hud-shield"></span></div>
-        <span class="hint">Tab: scores · ~: netcode overlay · Esc: menu</span>
+        <button type="button" id="overlay-open" class="hud-button">Netcode ~</button>
+        <span class="hint">Tab: scores · Esc: menu</span>
       </div>
       <div id="killfeed" aria-live="polite"></div>
       <div id="banner" class="panel" hidden></div>
     </div>
+
+    <aside id="overlay" class="panel" hidden aria-label="Netcode overlay">
+      <header><h2>Netcode</h2><button type="button" id="overlay-close" aria-label="Close overlay">×</button></header>
+      <fieldset>
+        <legend>Simulated network</legend>
+        <label>Latency (round trip) <output id="o-rtt-v">0 ms</output><input type="range" id="o-rtt" min="0" max="300" step="10" value="0" /></label>
+        <label>Jitter <output id="o-jitter-v">0 ms</output><input type="range" id="o-jitter" min="0" max="100" step="5" value="0" /></label>
+        <label>Packet loss <output id="o-loss-v">0 %</output><input type="range" id="o-loss" min="0" max="20" step="1" value="0" /></label>
+      </fieldset>
+      <fieldset class="toggles">
+        <legend>Techniques</legend>
+        <label><input type="checkbox" id="o-prediction" checked /> Client prediction</label>
+        <label><input type="checkbox" id="o-reconciliation" checked /> Server reconciliation</label>
+        <label><input type="checkbox" id="o-interpolation" checked /> Entity interpolation (100 ms)</label>
+        <label><input type="checkbox" id="o-lagcomp" checked /> Lag compensation (≤ 200 ms lag)</label>
+        <label><input type="checkbox" id="o-ghosts" /> Show ghosts</label>
+      </fieldset>
+      <div class="presets">
+        <button type="button" data-preset="on">150 ms · all on</button>
+        <button type="button" data-preset="off">150 ms · all off</button>
+        <button type="button" data-preset="reset">Reset</button>
+      </div>
+      <p class="legend-ghosts" id="ghost-legend" hidden><span class="g-server">◌ server</span> <span class="g-pred">◌ predicted / drawn</span></p>
+      <div class="graphs">
+        <canvas data-graph="rtt" width="300" height="44"></canvas>
+        <canvas data-graph="tick" width="300" height="44"></canvas>
+        <canvas data-graph="snap" width="300" height="44"></canvas>
+        <canvas data-graph="unacked" width="300" height="44"></canvas>
+      </div>
+      <dl class="stats" id="o-stats"></dl>
+    </aside>
 
     <div id="scoreboard" class="panel" hidden>
       <h2>Scores</h2>

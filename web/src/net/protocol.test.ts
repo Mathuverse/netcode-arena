@@ -47,8 +47,8 @@ describe('protocol: server messages written by C#', () => {
       null, null, null, null,
     ]);
     expect(s.shots).toEqual([
-      { shooter: 0, x0: 1920, y0: 1920, x1: 9000, y1: 1920, target: 2 },
-      { shooter: 2, x0: 16000, y0: 8000, x1: 100, y1: 100, target: 255 },
+      { shooter: 0, x0: 1920, y0: 1920, x1: 9000, y1: 1920, target: 2, rewindMs: 268 },
+      { shooter: 2, x0: 16000, y0: 8000, x1: 100, y1: 100, target: 255, rewindMs: 0 },
     ]);
     expect(s.kills).toEqual([[0, 3]]);
     expect(s.pickupsTaken).toEqual([[2, 1]]);

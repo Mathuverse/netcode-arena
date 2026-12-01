@@ -20,7 +20,8 @@ public record struct OwnState(
     short X, short Y, short VX, short VY,
     byte BoostTicks, byte Hp, byte Shield, EntityFlags Flags, byte RespawnTicks, byte Cooldown);
 
-public readonly record struct ShotWire(byte Shooter, short X0, short Y0, short X1, short Y1, byte Target);
+/// <summary>A shot for drawing. RewindMs = how far back the server looked for this hit (lag compensation).</summary>
+public readonly record struct ShotWire(byte Shooter, short X0, short Y0, short X1, short Y1, byte Target, ushort RewindMs = 0);
 
 public readonly record struct PairWire(byte A, byte B);
 
@@ -53,7 +54,7 @@ public sealed class Snapshot
 /// u8 pickupMask
 /// u8 maxSlots | u8 entityCount | entityCount × (u8 slot, u8 fieldMask, fields...)
 ///     fieldMask: 1 pos (i16 x, i16 y) | 2 aim (u8) | 4 hp (u8) | 8 shield (u8) | 16 flags (u8) | 128 removed
-/// u8 shotCount × (u8 shooter, i16 x0, i16 y0, i16 x1, i16 y1, u8 target(255 = none))
+/// u8 shotCount × (u8 shooter, i16 x0, i16 y0, i16 x1, i16 y1, u8 target(255 = none), u8 rewind in 2 ms units)
 /// u8 killCount × (u8 killer, u8 victim) | u8 pickupCount × (u8 player, u8 pickup)
 /// </code>
 /// An entity is written only if it changed since the base snapshot the client acknowledged.
@@ -129,7 +130,7 @@ public static class SnapshotCodec
         w.U8((byte)s.Shots.Count);
         foreach (var sh in s.Shots)
         {
-            w.U8(sh.Shooter); w.I16(sh.X0); w.I16(sh.Y0); w.I16(sh.X1); w.I16(sh.Y1); w.U8(sh.Target);
+            w.U8(sh.Shooter); w.I16(sh.X0); w.I16(sh.Y0); w.I16(sh.X1); w.I16(sh.Y1); w.U8(sh.Target); w.U8((byte)Math.Min(255, sh.RewindMs / 2));
         }
 
         w.U8((byte)s.Kills.Count);
@@ -192,7 +193,7 @@ public static class SnapshotCodec
         }
 
         int shots = r.U8();
-        for (int n = 0; n < shots; n++) s.Shots.Add(new ShotWire(r.U8(), r.I16(), r.I16(), r.I16(), r.I16(), r.U8()));
+        for (int n = 0; n < shots; n++) s.Shots.Add(new ShotWire(r.U8(), r.I16(), r.I16(), r.I16(), r.I16(), r.U8(), (ushort)(r.U8() * 2)));
         int kills = r.U8();
         for (int n = 0; n < kills; n++) s.Kills.Add(new PairWire(r.U8(), r.U8()));
         int picks = r.U8();

@@ -198,12 +198,14 @@ export class Renderer {
       const age = scene.now - s.at;
       if (age > life) { scene.shots.splice(i, 1); continue; }
       const a = 1 - age / life;
-      ctx.strokeStyle = `rgba(232, 240, 255, ${a})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(s.x0, s.y0);
-      ctx.lineTo(s.x1, s.y1);
-      ctx.stroke();
+      if (s.line !== false) {
+        ctx.strokeStyle = `rgba(232, 240, 255, ${a})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(s.x0, s.y0);
+        ctx.lineTo(s.x1, s.y1);
+        ctx.stroke();
+      }
       if (s.hit) {
         ctx.fillStyle = `rgba(255, 59, 92, ${a})`;
         ctx.beginPath();

@@ -1,4 +1,5 @@
-import { decodeServer, encodeInput, encodeJoin, encodePing, encodeSettings, ClientFlags, ErrorCode, type EntityState, type InputCmd, type RosterEntry, type ScoreEntry, type Snapshot, type Welcome } from '../net/protocol';
+import { FakeNetwork } from '../net/fakenet';
+import { MsgType, decodeServer, encodeInput, encodeJoin, encodePing, encodeSettings, ClientFlags, ErrorCode, type EntityState, type InputCmd, type RosterEntry, type ScoreEntry, type Snapshot, type Welcome } from '../net/protocol';
 
 export const ERROR_TEXT: Record<number, string> = {
   [ErrorCode.RoomNotFound]: 'No room with that code.',
@@ -8,7 +9,7 @@ export const ERROR_TEXT: Record<number, string> = {
   [ErrorCode.TooManyMessages]: 'Too many messages.',
 };
 
-export interface ShotFx { x0: number; y0: number; x1: number; y1: number; hit: boolean; shooter: number; at: number }
+export interface ShotFx { x0: number; y0: number; x1: number; y1: number; hit: boolean; shooter: number; at: number; line?: boolean }
 
 /**
  * One connection to the server. Phase 2: no prediction, no interpolation — the renderer draws
@@ -22,6 +23,7 @@ export class GameSession {
   private pingTimer = 0;
   private keepaliveTimer = 0;
 
+  readonly net = new FakeNetwork();
   welcome?: Welcome;
   latest?: Snapshot;
   roster = new Map<number, RosterEntry>();
@@ -29,6 +31,8 @@ export class GameSession {
   rtt = 0;
   readonly shots: ShotFx[] = [];
   readonly kills: { killer: number; victim: number; at: number }[] = [];
+  /** With prediction on, the player's own tracers are drawn locally; the server's copy only adds the hit spark. */
+  hideShooter = -1;
   onClose?: (reason: string) => void;
   onSnapshot?: (s: Snapshot) => void;
 
@@ -46,7 +50,13 @@ export class GameSession {
         else this.onClose?.('Disconnected from the server.');
       };
       this.ws.onmessage = (e) => {
-        const msg = decodeServer(new Uint8Array(e.data as ArrayBuffer), (t) => this.bases.get(t));
+        const bytes = new Uint8Array(e.data as ArrayBuffer);
+        // Snapshots may be "lost" by the fake network; everything else is delivered (late, in order).
+        this.net.incoming(() => handle(bytes), bytes[0] === MsgType.Snapshot && settled);
+      };
+      const handle = (bytes: Uint8Array) => {
+        if (this.closed) return;
+        const msg = decodeServer(bytes, (t) => this.bases.get(t));
         switch (msg.type) {
           case 'welcome':
             this.welcome = msg.msg;
@@ -80,7 +90,11 @@ export class GameSession {
     if (this.latest && s.tick <= this.latest.tick) return; // out of order (cannot happen on TCP, can with the fake network)
     this.latest = s;
     const now = performance.now();
-    for (const sh of s.shots) this.shots.push({ x0: sh.x0 / 16, y0: sh.y0 / 16, x1: sh.x1 / 16, y1: sh.y1 / 16, hit: sh.target !== 255, shooter: sh.shooter, at: now });
+    for (const sh of s.shots) {
+      const own = sh.shooter === this.hideShooter;
+      if (own && sh.target === 255) continue;
+      this.shots.push({ x0: sh.x0 / 16, y0: sh.y0 / 16, x1: sh.x1 / 16, y1: sh.y1 / 16, hit: sh.target !== 255, shooter: sh.shooter, at: now, line: !own });
+    }
     for (const [killer, victim] of s.kills) this.kills.push({ killer, victim, at: now });
     this.onSnapshot?.(s);
   }
@@ -98,13 +112,18 @@ export class GameSession {
 
   setLagCompensation(on: boolean) { this.send(encodeSettings(on ? ClientFlags.LagCompensation : 0)); }
 
+  private closed = false;
+
   close() {
+    this.closed = true;
     this.stopTimers();
     this.ws.onclose = null;
     this.ws.close();
   }
 
-  private send(b: Uint8Array<ArrayBuffer>) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(b); }
+  private send(b: Uint8Array<ArrayBuffer>) {
+    this.net.outgoing(() => { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(b); }, b[0] === MsgType.Input);
+  }
 
   private startTimers() {
     this.pingTimer = window.setInterval(() => this.send(encodePing(performance.now() >>> 0)), 1000);

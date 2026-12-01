@@ -14,5 +14,5 @@ export const STICK_MAX = 127;
 // Server rules the client needs to know about.
 export const FIRE_COOLDOWN_TICKS = 8;
 export const SHOT_RANGE = 900;
-export const MAX_REWIND_TICKS = 6;
+export const MAX_REWIND_TICKS = 9; // 200 ms of network delay + 100 ms interpolation
 export const MAX_HP = 100;

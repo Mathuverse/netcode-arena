@@ -121,6 +121,16 @@ public sealed class World
 
         if (Phase == RoundPhase.Intermission)
         {
+            // Nobody moves, but inputs are still consumed and acknowledged so clients stay in step.
+            for (int i = 0; i < MaxPlayers && i < inputs.Length; i++)
+            {
+                if (Players[i].Active && inputs[i] is { } held)
+                {
+                    Players[i].LastSeq = held.Seq;
+                    Players[i].LastInput = held;
+                }
+            }
+
             if (--PhaseTicksLeft <= 0)
             {
                 StartRound();

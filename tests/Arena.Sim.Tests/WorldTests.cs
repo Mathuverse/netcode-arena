@@ -201,7 +201,7 @@ public class CombatTests
     }
 
     [Fact]
-    public void Rewind_is_capped_at_200_ms()
+    public void Rewind_is_capped_at_200_ms_of_lag_plus_the_interpolation_delay()
     {
         var (w, a, _) = Duel();
         for (int t = 0; t < 20; t++) w.Step(new InputCmd?[8]);
@@ -268,5 +268,21 @@ public class PickupAndRoundTests
         w.AddPlayer().ShouldBe(-1);
         w.RemovePlayer(3);
         w.AddPlayer().ShouldBe(3);
+    }
+}
+
+public class IntermissionAckTests
+{
+    [Fact]
+    public void Inputs_are_acknowledged_during_the_intermission()
+    {
+        var w = new World(ArenaMap.Default, 8, 1);
+        int a = w.AddPlayer();
+        for (int t = 0; t < SimConstants.RoundTicks; t++) w.Step(new InputCmd?[8]);
+        w.Phase.ShouldBe(RoundPhase.Intermission);
+        var inputs = new InputCmd?[8];
+        inputs[a] = new InputCmd(77, 127, 0, 1, 0, Buttons.None);
+        w.Step(inputs);
+        w.Players[a].LastSeq.ShouldBe(77u);
     }
 }

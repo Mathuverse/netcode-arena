@@ -18,6 +18,12 @@ public sealed class ClientSession(WebSocket socket, string remoteIp)
     /// <summary>Inputs buffered on the server. More than this adds latency, so the oldest are dropped.</summary>
     public const int MaxBufferedInputs = 4;
 
+    /// <summary>
+    /// If at least 2 inputs have been waiting for this many ticks in a row, one is dropped: the queue
+    /// only absorbs jitter and never settles into a permanent extra delay.
+    /// </summary>
+    public const int QueueDrainTicks = 15;
+
     private const int SentHistory = 64;
 
     private readonly Channel<byte[]> _out = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
@@ -26,6 +32,7 @@ public sealed class ClientSession(WebSocket socket, string remoteIp)
     private readonly uint[] _sentTicks = new uint[SentHistory];
     private readonly EntityState?[]?[] _sentEntities = new EntityState?[]?[SentHistory];
     private uint _lastQueuedSeq;
+    private int _deepTicks;
     private int _pending;
     private volatile bool _lagCompensation = true;
     private long _ackTick;
@@ -115,7 +122,16 @@ public sealed class ClientSession(WebSocket socket, string remoteIp)
             if (_inputs.Count == 0)
             {
                 InputsStarved++;
+                _deepTicks = 0;
                 return null;
+            }
+
+            _deepTicks = _inputs.Count >= 2 ? _deepTicks + 1 : 0;
+            if (_deepTicks >= QueueDrainTicks)
+            {
+                _inputs.Dequeue();
+                InputsDropped++;
+                _deepTicks = 0;
             }
 
             return _inputs.Dequeue();

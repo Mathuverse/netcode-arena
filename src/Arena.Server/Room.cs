@@ -96,7 +96,8 @@ public sealed class Room
         var shots = World.Shots.Select(s => new ShotWire(
             (byte)s.Shooter,
             SnapshotCodec.ToWire(s.X0), SnapshotCodec.ToWire(s.Y0), SnapshotCodec.ToWire(s.X1), SnapshotCodec.ToWire(s.Y1),
-            s.Target < 0 ? SnapshotCodec.NoTarget : (byte)s.Target)).ToList();
+            s.Target < 0 ? SnapshotCodec.NoTarget : (byte)s.Target,
+            (ushort)Math.Round(s.RewindTicks * 1000.0 / SimConstants.TickRate))).ToList();
         var kills = World.Kills.Select(k => new PairWire((byte)k.Killer, (byte)k.Victim)).ToList();
         var picks = World.PickupsTaken.Select(p => new PairWire((byte)p.Player, (byte)p.Pickup)).ToList();
         byte pickupMask = 0;

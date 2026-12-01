@@ -29,7 +29,7 @@ export interface OwnState {
   x: number; y: number; vx: number; vy: number;
   boostTicks: number; hp: number; shield: number; flags: number; respawnTicks: number; cooldown: number;
 }
-export interface ShotWire { shooter: number; x0: number; y0: number; x1: number; y1: number; target: number }
+export interface ShotWire { shooter: number; x0: number; y0: number; x1: number; y1: number; target: number; rewindMs: number }
 
 export interface Snapshot {
   tick: number;
@@ -216,7 +216,7 @@ function decodeSnapshot(r: Reader, size: number, baseLookup: (tick: number) => (
   }
 
   const shots: ShotWire[] = [];
-  for (let n = r.u8(); n > 0; n--) shots.push({ shooter: r.u8(), x0: r.i16(), y0: r.i16(), x1: r.i16(), y1: r.i16(), target: r.u8() });
+  for (let n = r.u8(); n > 0; n--) shots.push({ shooter: r.u8(), x0: r.i16(), y0: r.i16(), x1: r.i16(), y1: r.i16(), target: r.u8(), rewindMs: r.u8() * 2 });
   const kills: [number, number][] = [];
   for (let n = r.u8(); n > 0; n--) kills.push([r.u8(), r.u8()]);
   const pickupsTaken: [number, number][] = [];

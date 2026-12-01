@@ -26,8 +26,10 @@ public static class SimConstants
     public const double ShotRange = 900.0;
     public const int RespawnTicks = 60;             // 2 s
     public const int SpawnProtectionTicks = 45;     // 1.5 s
-    public const int MaxRewindTicks = 6;            // lag compensation cap: 200 ms
-    public const int HistoryTicks = 8;
+    // Lag compensation: up to 200 ms of network delay plus the client's fixed 100 ms interpolation
+    // delay, which the server knows exactly (docs/adr/0004). 9 ticks = 300 ms.
+    public const int MaxRewindTicks = 9;
+    public const int HistoryTicks = 12;
 
     // Pickups
     public const double PickupRadius = 16.0;
