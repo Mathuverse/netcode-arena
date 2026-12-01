@@ -9,6 +9,9 @@ public sealed class ArenaOptions
 
     public int MaxPlayersPerRoom { get; set; } = 8;
 
+    /// <summary>Bots top a room up to this many ships while at least one human is in it. 0 = no bots.</summary>
+    public int BotFill { get; set; } = 6;
+
     /// <summary>WebSocket connections from one IP address. The load tester raises this.</summary>
     public int MaxConnectionsPerIp { get; set; } = 8;
 

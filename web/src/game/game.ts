@@ -8,6 +8,9 @@ import type { NetcodeSettings, Overlay } from '../ui/overlay';
 import { aimVector, type InputState } from './input';
 import { Interpolator, toRad } from './interpolation';
 import { Predictor } from './prediction';
+import { Effects } from '../render/effects';
+import { SHIP_COLORS } from '../render/renderer';
+import type { Sfx } from '../audio/sfx';
 import type { GameSession } from './session';
 
 export const INTERP_DELAY_MS = 100;
@@ -26,6 +29,9 @@ export class Game {
   private bytesWindow: { at: number; bytes: number }[] = [];
   private lastRewindMs = 0;
   private lastHitAt = 0;
+  private lastOwnHp = -1;
+  private lastPhase = 0;
+  readonly fx = new Effects();
 
   constructor(
     readonly session: GameSession,
@@ -33,6 +39,7 @@ export class Game {
     private readonly input: InputState,
     private readonly overlay: Overlay,
     private readonly hud: Hud,
+    private readonly sfx: Sfx,
   ) {
     session.onSnapshot = (s) => this.onSnapshot(s);
     this.applySettings(overlay.settings);
@@ -71,9 +78,29 @@ export class Game {
     const now = performance.now();
     this.interp.push(s, now);
     this.bytesWindow.push({ at: now, bytes: s.bytes });
+    const me = this.me;
     for (const sh of s.shots) {
-      if (sh.shooter === this.me && sh.target !== 255) { this.lastRewindMs = sh.rewindMs; this.lastHitAt = now; }
+      if (sh.shooter === me && sh.target !== 255) { this.lastRewindMs = sh.rewindMs; this.lastHitAt = now; this.sfx.play('hit'); }
+      if (sh.target !== 255) this.fx.burst(sh.x1 / 16, sh.y1 / 16, '#ff3b5c', 8, 140);
+      else this.fx.burst(sh.x1 / 16, sh.y1 / 16, '#9fb0c8', 4, 80, 1.5);
+      if (sh.shooter === me && !this.settings.prediction) this.sfx.play('shoot'); // with prediction it plays on the key press
     }
+    for (const [killer, victim] of s.kills) {
+      const e = s.entities[victim];
+      const x = victim === me ? s.own.x / 16 : e ? e.x / 16 : null;
+      const y = victim === me ? s.own.y / 16 : e ? e.y / 16 : null;
+      if (x !== null && y !== null) this.fx.explosion(x, y, victim === me ? SHIP_COLORS[0]! : SHIP_COLORS[1 + (victim % 7)]!);
+      if (x !== null || killer === me) this.sfx.play('explode');
+    }
+    for (const [player] of s.pickupsTaken) if (player === me) this.sfx.play('pickup');
+    const hp = s.own.hp + s.own.shield;
+    if (this.lastOwnHp >= 0 && hp < this.lastOwnHp && s.own.flags & EntityFlags.Alive) {
+      this.fx.addShake(6);
+      this.fx.flash = 1;
+      this.sfx.play('hurt');
+    }
+    this.lastOwnHp = hp;
+    if (s.phase !== this.lastPhase) { this.sfx.play('round'); this.lastPhase = s.phase; }
     if (this.settings.prediction) this.predictor.onSnapshot(s.own, s.ackSeq, this.settings.reconciliation, canMove(s));
   }
 
@@ -89,6 +116,7 @@ export class Game {
     if (!snap) return;
     this.pump();
     this.predictor.decay(dt);
+    this.fx.update(dt);
     this.renderer.draw(this.buildScene(snap, now));
     this.hud.update(this.session, snap, now);
   }
@@ -100,8 +128,9 @@ export class Game {
   private clientTick(snap: Snapshot, now: number) {
     const [mx, my] = this.input.move();
     const [ox, oy] = this.ownPosition(snap);
+    const stick = this.input.stickAim();
     const [wx, wy] = this.renderer.screenToWorld(this.input.mouseX, this.input.mouseY, ox, oy);
-    const [ax, ay] = aimVector(wx - ox, wy - oy);
+    const [ax, ay] = stick ? aimVector(stick[0], stick[1]) : aimVector(wx - ox, wy - oy);
     if (ax !== 0 || ay !== 0) this.localAim = Math.atan2(ay, ax);
     const fire = this.input.fire();
 
@@ -124,6 +153,7 @@ export class Game {
           const p = this.predictor.state;
           const d = rayWalls(MAP, p.x, p.y, dx, dy, SHOT_RANGE);
           this.session.shots.push({ x0: p.x, y0: p.y, x1: p.x + dx * d, y1: p.y + dy * d, hit: false, shooter: this.me, at: now });
+          this.sfx.play('shoot');
         }
         this.localCooldown = FIRE_COOLDOWN_TICKS;
       }
@@ -179,6 +209,6 @@ export class Game {
       hp: own.hp, shield: own.shield, flags: own.flags, name: name(me), me: true,
     });
 
-    return { camX: ox, camY: oy, ships, pickupMask: snap.pickupMask, shots: this.session.shots, ghosts, now };
+    return { camX: ox, camY: oy, ships, pickupMask: snap.pickupMask, shots: this.session.shots, ghosts, now, fx: this.fx };
   }
 }

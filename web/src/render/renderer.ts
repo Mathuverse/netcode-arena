@@ -2,6 +2,7 @@ import { MAX_HP, SHIP_RADIUS } from '../sim/constants';
 import { MAP } from '../sim/map';
 import { EntityFlags } from '../net/protocol';
 import type { ShotFx } from '../game/session';
+import { reducedMotion, type Effects } from './effects';
 
 export const SHIP_COLORS = ['#2de2ff', '#8b5cff', '#ffd166', '#7cf29a', '#ff8ad8', '#f4f4f4', '#ff9f43', '#5ab0ff'];
 
@@ -27,6 +28,7 @@ export interface Scene {
   shots: ShotFx[];
   ghosts: Ghost[];
   now: number;
+  fx?: Effects;
 }
 
 /** View size in world units: the camera shows about 1200 × 750 of the 1600 × 1000 arena. */
@@ -48,7 +50,10 @@ export class Renderer {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = Math.round(window.innerWidth * this.dpr);
     this.canvas.height = Math.round(window.innerHeight * this.dpr);
-    this.scale = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    // Landscape: about 1200 × 750 world units. Portrait phones: 700 units across the narrow side.
+    this.scale = h > w ? w / 700 : Math.min(w / VIEW_W, h / VIEW_H);
   }
 
   /** Screen (CSS px) to world, for aiming. */
@@ -65,7 +70,8 @@ export class Renderer {
     ctx.fillRect(0, 0, w, h);
 
     const s = this.scale * this.dpr;
-    ctx.setTransform(s, 0, 0, s, w / 2 - scene.camX * s, h / 2 - scene.camY * s);
+    const [shx, shy] = scene.fx?.shakeOffset() ?? [0, 0];
+    ctx.setTransform(s, 0, 0, s, w / 2 - (scene.camX + shx) * s, h / 2 - (scene.camY + shy) * s);
 
     this.drawFloor();
     this.drawPickups(scene);
@@ -73,6 +79,16 @@ export class Renderer {
     for (const g of scene.ghosts) this.drawGhost(g);
     for (const ship of scene.ships) this.drawShip(ship, scene.now);
     this.drawShots(scene);
+    scene.fx?.draw(ctx);
+
+    if (scene.fx && scene.fx.flash > 0) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.7);
+      g.addColorStop(0, 'rgba(255, 59, 92, 0)');
+      g.addColorStop(1, `rgba(255, 59, 92, ${0.35 * scene.fx.flash})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }
   }
 
   private drawFloor() {
@@ -110,6 +126,10 @@ export class Renderer {
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.globalAlpha = on ? 1 : 0.15;
+      if (on) {
+        ctx.shadowColor = p.kind === 'shield' ? '#8b5cff' : '#ffd166';
+        ctx.shadowBlur = reducedMotion() ? 8 : 8 + 6 * Math.sin(scene.now / 300 + k);
+      }
       ctx.strokeStyle = p.kind === 'shield' ? '#8b5cff' : '#ffd166';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -135,7 +155,7 @@ export class Renderer {
     ctx.translate(ship.x, ship.y);
 
     if (ship.flags & EntityFlags.Protected) {
-      ctx.globalAlpha = 0.4 + 0.3 * Math.sin(now / 80);
+      ctx.globalAlpha = reducedMotion() ? 0.5 : 0.4 + 0.3 * Math.sin(now / 80);
     }
     if (ship.flags & EntityFlags.Shielded) {
       ctx.strokeStyle = 'rgba(139, 92, 255, 0.8)';

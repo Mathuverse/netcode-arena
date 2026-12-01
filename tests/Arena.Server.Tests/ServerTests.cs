@@ -75,8 +75,9 @@ public class ServerTests : IClassFixture<ArenaFactory>
         wb.RoomCode.ShouldBe(wa.RoomCode);
         wb.Slot.ShouldNotBe(wa.Slot);
 
-        await Until(() => a.Roster.Length == 2 && b.Roster.Length == 2 && b.Latest is not null);
-        a.Roster.Select(r => r.Name).ShouldBe(["Alice", "Bob"], ignoreOrder: true);
+        await Until(() => a.Roster.Count(r => !r.IsBot) == 2 && b.Roster.Count(r => !r.IsBot) == 2 && b.Latest is not null);
+        a.Roster.Where(r => !r.IsBot).Select(r => r.Name).ShouldBe(["Alice", "Bob"], ignoreOrder: true);
+        a.Roster.Count(r => r.IsBot).ShouldBe(4); // bots top the room up to 6 ships
         // Each always sees itself; whether it sees the other depends on distance (see RoomTests).
         b.Latest!.Entities[wb.Slot].ShouldNotBeNull();
     }

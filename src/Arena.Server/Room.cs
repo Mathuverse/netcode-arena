@@ -9,14 +9,20 @@ public sealed class Room
     private const int ScoresEveryTicks = 15;
 
     private readonly ClientSession?[] _sessions;
+    private readonly BotBrain?[] _bots;
+    private readonly int _botFill;
+    private int _botNames;
     private readonly InputCmd?[] _inputs;
     private readonly byte[] _scratch = new byte[4096];
     private readonly double _interestRadius;
     private bool _rosterDirty;
     private bool _scoresDirty;
 
-    public Room(string code, bool isPrivate, int maxPlayers, double interestRadius, ulong seed)
+    public Room(string code, bool isPrivate, int maxPlayers, double interestRadius, ulong seed, int botFill = 0)
     {
+        _bots = new BotBrain?[maxPlayers];
+        _botFill = botFill;
+        _botNames = (int)(seed % (ulong)BotBrain.Names.Length);
         Code = code;
         IsPrivate = isPrivate;
         World = new World(ArenaMap.Default, maxPlayers, seed);
@@ -29,7 +35,10 @@ public sealed class Room
     public bool IsPrivate { get; }
     public World World { get; }
     public int Humans { get; private set; }
-    public int FreeSlots => World.MaxPlayers - World.ActiveCount;
+    /// <summary>Slots a human can take (bots make way for humans).</summary>
+    public int FreeSlots => World.MaxPlayers - Humans;
+
+    public int Bots => _bots.Count(b => b is not null);
 
     /// <summary>Bytes handed to the network for this room since start (all its clients).</summary>
     public long BytesSent { get; private set; }
@@ -39,7 +48,16 @@ public sealed class Room
     public int Add(ClientSession session)
     {
         int slot = World.AddPlayer();
-        if (slot < 0) return -1;
+        if (slot < 0)
+        {
+            // Full of bots: one leaves for the human.
+            int bot = Array.FindLastIndex(_bots, b => b is not null);
+            if (bot < 0) return -1;
+            RemoveBot(bot);
+            slot = World.AddPlayer();
+            if (slot < 0) return -1;
+        }
+
         _sessions[slot] = session;
         session.Room = this;
         session.Slot = slot;
@@ -62,11 +80,48 @@ public sealed class Room
         _scoresDirty = true;
     }
 
+    /// <summary>Keeps humans + bots at the fill target; no bots once the room has no humans.</summary>
+    private void BalanceBots()
+    {
+        int want = Humans == 0 ? 0 : Math.Clamp(_botFill - Humans, 0, World.MaxPlayers - Humans);
+        int have = Bots;
+        while (have > want)
+        {
+            RemoveBot(Array.FindLastIndex(_bots, b => b is not null));
+            have--;
+        }
+
+        while (have < want)
+        {
+            int slot = World.AddPlayer();
+            if (slot < 0) break;
+            _bots[slot] = new BotBrain(slot, BotBrain.Names[_botNames++ % BotBrain.Names.Length], World.Tick * 7919UL + (ulong)slot);
+            have++;
+            _rosterDirty = true;
+            _scoresDirty = true;
+        }
+    }
+
+    private void RemoveBot(int slot)
+    {
+        World.RemovePlayer(slot);
+        _bots[slot] = null;
+        _rosterDirty = true;
+        _scoresDirty = true;
+    }
+
     public void Tick(ushort lastTickMicros)
     {
+        BalanceBots();
         for (int i = 0; i < _sessions.Length; i++)
         {
             var s = _sessions[i];
+            if (_bots[i] is { } bot)
+            {
+                _inputs[i] = bot.Think(World);
+                continue;
+            }
+
             if (s is null)
             {
                 _inputs[i] = null;
@@ -195,6 +250,7 @@ public sealed class Room
         for (int i = 0; i < _sessions.Length; i++)
         {
             if (_sessions[i] is { } s) entries.Add(new RosterEntry((byte)i, false, s.Name));
+            else if (_bots[i] is { } b) entries.Add(new RosterEntry((byte)i, true, b.Name));
         }
 
         int n = ServerMessages.WriteRoster(_scratch, entries.ToArray());

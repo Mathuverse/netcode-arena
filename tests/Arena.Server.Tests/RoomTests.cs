@@ -101,3 +101,64 @@ public class InputQueueTests
         s.TakeInput().ShouldBeNull();
     }
 }
+
+public class BotTests
+{
+    [Fact]
+    public void Bots_fill_a_room_for_a_lone_player_and_make_way_for_humans()
+    {
+        var room = new Room("TEST", true, 8, 950, 1, botFill: 6);
+        var humans = new List<ClientSession>();
+        void Join() { var s = new ClientSession(null!, "h"); room.Add(s).ShouldBeGreaterThanOrEqualTo(0); humans.Add(s); room.Tick(0); }
+
+        Join();
+        room.Bots.ShouldBe(5);
+        for (int i = 0; i < 7; i++) Join(); // 8 humans: no room for bots
+        room.Bots.ShouldBe(0);
+        room.Humans.ShouldBe(8);
+
+        foreach (var h in humans.Skip(1)) room.Remove(h);
+        room.Tick(0);
+        room.Bots.ShouldBe(5);
+
+        room.Remove(humans[0]);
+        room.Tick(0);
+        room.Bots.ShouldBe(0);
+    }
+
+    [Fact]
+    public void A_human_can_join_a_room_full_of_bots()
+    {
+        var room = new Room("TEST", true, 8, 950, 1, botFill: 8);
+        room.Add(new ClientSession(null!, "a"));
+        room.Tick(0);
+        room.Bots.ShouldBe(7);
+        room.World.ActiveCount.ShouldBe(8);
+        room.Add(new ClientSession(null!, "b")).ShouldBeGreaterThanOrEqualTo(0);
+        room.Humans.ShouldBe(2);
+    }
+
+    [Fact]
+    public void Bots_fight_each_other_over_a_full_round()
+    {
+        var room = new Room("TEST", true, 8, 950, 7, botFill: 8);
+        var watcher = new ClientSession(null!, "w");
+        room.Add(watcher);
+        int shots = 0, kills = 0, pickups = 0;
+        for (int t = 0; t < SimConstants.RoundTicks; t++)
+        {
+            room.Tick(0);
+            shots += room.World.Shots.Count;
+            kills += room.World.Kills.Count;
+            pickups += room.World.PickupsTaken.Count;
+            while (watcher.TryTakeOutbound(out _)) { }
+        }
+
+        // The idle human gets shot too; bots must move, aim, hit and use pickups.
+        shots.ShouldBeGreaterThan(300);
+        kills.ShouldBeGreaterThan(10);
+        pickups.ShouldBeGreaterThan(3);
+        var hitRate = room.World.Players.Sum(p => p.Kills);
+        hitRate.ShouldBeGreaterThan(10);
+    }
+}

@@ -22,6 +22,7 @@ export class Hud {
       if (e.code === 'Tab' && !this.root.hidden) { e.preventDefault(); this.showBoard = true; }
     });
     window.addEventListener('keyup', (e) => { if (e.code === 'Tab') this.showBoard = false; });
+    $('#scores-btn').addEventListener('click', () => { this.showBoard = !this.showBoard; });
   }
 
   show(s: GameSession) {
@@ -46,7 +47,11 @@ export class Hud {
     this.shield.style.width = `${(snap.own.shield / (MAX_HP + 50)) * 100}%`;
 
     const alive = (snap.own.flags & 1) !== 0;
-    if (snap.phase === 1) this.setBanner(`Round ${snap.round} over`);
+    if (snap.phase === 1) {
+      const best = [...s.scores.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)[0];
+      const who = best ? (best.slot === s.welcome!.slot ? 'You win' : `${s.roster.get(best.slot)?.name ?? '?'} wins`) : '';
+      this.setBanner(`Round ${snap.round} over${best ? ` · ${who} with ${best.kills} kills` : ''}`);
+    }
     else if (!alive) this.setBanner(`Respawning in ${Math.ceil(snap.own.respawnTicks / TICK_RATE)}`);
     else this.setBanner('');
 
@@ -74,9 +79,11 @@ export class Hud {
     body.replaceChildren(...rows.map((r) => {
       const tr = document.createElement('tr');
       if (r.slot === s.welcome!.slot) tr.className = 'me';
-      for (const v of [s.roster.get(r.slot)?.name ?? '?', String(r.kills), String(r.deaths)]) {
+      const entry = s.roster.get(r.slot);
+      for (const v of [entry?.name ?? '?', String(r.kills), String(r.deaths)]) {
         const td = document.createElement('td');
         td.textContent = v;
+        if (entry?.isBot) td.className = 'bot';
         tr.append(td);
       }
       return tr;

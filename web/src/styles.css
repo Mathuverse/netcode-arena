@@ -185,4 +185,33 @@ button:disabled { opacity: 0.5; cursor: wait; }
 .legend-ghosts { font: 12px var(--font-mono); margin: 8px 0 0; }
 .g-server { color: var(--red); }
 .g-pred { color: var(--cyan); }
-.hud-button { pointer-events: auto; padding: 4px 10px; font: 12px var(--font-mono); background: var(--panel); }
+.hud-button { pointer-events: auto; padding: 4px 10px; font: 12px var(--font-mono); background: var(--panel); white-space: nowrap; }
+
+.stick {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: rgba(45, 226, 255, 0.05);
+}
+.stick span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  background: rgba(45, 226, 255, 0.35);
+}
+#stick-aim span { background: rgba(255, 59, 92, 0.35); }
+.touch-only { display: none; }
+@media (pointer: coarse) {
+  .touch-only { display: inline-block; }
+  .hint { display: none; }
+  #hud .hud-bottom { bottom: 44px; }
+  .bar { width: 140px; }
+}
+#scoreboard td.bot { color: var(--muted); }

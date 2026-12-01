@@ -19,10 +19,14 @@
       <div class="hud-bottom">
         <div class="bar"><span id="hud-hp"></span><span id="hud-shield"></span></div>
         <button type="button" id="overlay-open" class="hud-button">Netcode ~</button>
-        <span class="hint">Tab: scores · Esc: menu</span>
+        <button type="button" id="sound" class="hud-button" aria-pressed="false">Sound off</button>
+        <button type="button" id="scores-btn" class="hud-button touch-only">Scores</button>
+        <span class="hint">Tab: scores · M: sound · Esc: menu</span>
       </div>
       <div id="killfeed" aria-live="polite"></div>
       <div id="banner" class="panel" hidden></div>
+      <div class="stick" id="stick-move" hidden><span></span></div>
+      <div class="stick" id="stick-aim" hidden><span></span></div>
     </div>
 
     <aside id="overlay" class="panel" hidden aria-label="Netcode overlay">
@@ -78,7 +82,7 @@
         </div>
         <p id="menu-error" class="error" role="alert"></p>
       </form>
-      <p class="controls">WASD / arrows move · mouse aims · click fires</p>
+      <p class="controls">WASD / arrows move · mouse aims · click fires<br />Touch: left thumb moves, right thumb aims and fires</p>
       <p class="links"><a href="/about.html">About the netcode</a> · <a href="https://github.com/Mathuverse/netcode-arena" rel="noopener" target="_blank">Source on GitHub</a></p>
     </main>
 

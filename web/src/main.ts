@@ -6,6 +6,7 @@ import { InputState } from './game/input';
 import { Renderer } from './render/renderer';
 import { Hud } from './ui/hud';
 import { Overlay } from './ui/overlay';
+import { Sfx } from './audio/sfx';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const menu = document.querySelector<HTMLElement>('#menu')!;
@@ -18,6 +19,30 @@ const renderer = new Renderer(canvas);
 const input = new InputState(canvas);
 const hud = new Hud();
 const overlay = new Overlay();
+const sfx = new Sfx();
+const soundBtn = document.querySelector<HTMLButtonElement>('#sound')!;
+const toggleSound = () => {
+  sfx.setMuted(!sfx.muted);
+  soundBtn.textContent = sfx.muted ? 'Sound off' : 'Sound on';
+  soundBtn.setAttribute('aria-pressed', String(!sfx.muted));
+};
+soundBtn.addEventListener('click', toggleSound);
+
+// Touch sticks follow the thumbs.
+const stickEls = { move: document.querySelector<HTMLElement>('#stick-move')!, aim: document.querySelector<HTMLElement>('#stick-aim')! };
+input.onSticks = (move, aim) => {
+  for (const [el, s] of [[stickEls.move, move], [stickEls.aim, aim]] as const) {
+    el.hidden = !s;
+    if (!s) continue;
+    el.style.left = `${s.ox}px`;
+    el.style.top = `${s.oy}px`;
+    const dx = s.x - s.ox;
+    const dy = s.y - s.oy;
+    const d = Math.hypot(dx, dy);
+    const k = d > 56 ? 56 / d : 1;
+    (el.firstElementChild as HTMLElement).style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+  }
+};
 
 nameInput.value = localStorage.getItem('arena.name') ?? '';
 const params = new URLSearchParams(location.search);
@@ -56,7 +81,7 @@ form.addEventListener('submit', async (e) => {
 
 function start(s: GameSession) {
   s.onClose = (reason) => stop(reason);
-  game = new Game(s, renderer, input, overlay, hud);
+  game = new Game(s, renderer, input, overlay, hud, sfx);
   menu.hidden = true;
   input.enabled = true;
   hud.show(s);
@@ -76,6 +101,7 @@ function stop(reason = '') {
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && game) stop();
+  if (e.code === 'KeyM' && game && !(e.target instanceof HTMLInputElement && e.target.type === 'text')) toggleSound();
 });
 
 document.addEventListener('visibilitychange', () => {

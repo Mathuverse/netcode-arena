@@ -100,7 +100,7 @@ public sealed class GameLoop(IOptions<ArenaOptions> options, ILogger<GameLoop> l
         }
         while (_rooms.Any(r => r.Code == code));
 
-        var room = new Room(code, isPrivate, _opt.MaxPlayersPerRoom, _opt.InterestRadius, _seed++);
+        var room = new Room(code, isPrivate, _opt.MaxPlayersPerRoom, _opt.InterestRadius, _seed++, _opt.BotFill);
         _rooms.Add(room);
         return room;
     }
@@ -147,7 +147,7 @@ public sealed class GameLoop(IOptions<ArenaOptions> options, ILogger<GameLoop> l
             Metrics.Record(micros, _rooms);
             if (Metrics.Ticks % SimConstants.TickRate == 0)
             {
-                RoomList = _rooms.Select(r => new RoomInfo(r.IsPrivate ? null : r.Code, r.IsPrivate, r.Humans, r.World.ActiveCount - r.Humans, r.World.MaxPlayers)).ToList();
+                RoomList = _rooms.Select(r => new RoomInfo(r.IsPrivate ? null : r.Code, r.IsPrivate, r.Humans, r.Bots, r.World.MaxPlayers)).ToList();
             }
         }
     }
