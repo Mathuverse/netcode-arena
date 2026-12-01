@@ -16,6 +16,8 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // Never inline assets as data: URIs; the CSP allows fonts and scripts from 'self' only.
+    assetsInlineLimit: 0,
     rollupOptions: { input: { main: 'index.html', about: 'about.html' } },
   },
   test: { include: ['src/**/*.test.ts'] },

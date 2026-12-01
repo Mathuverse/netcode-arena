@@ -21,6 +21,8 @@ Numbers from this repo's own tools; how each was measured is linked.
 | What | Result | How |
 |---|---|---|
 | Own ship moves after a key press, 150 ms simulated round trip | **15–18 ms** with prediction, **222–229 ms** without (medians of 5 presses, 2 runs) | `web/e2e/arena.spec.ts`, headless Chrome against the production container |
+| Same test on the live site, through Cloudflare | 16 ms with prediction, 307 ms without (round trip measured in game: ~250 ms, i.e. 150 simulated + ~100 real) | `ARENA_URL=https://arena.mathuverse.dev npx playwright test e2e/arena.spec.ts` |
+| Cold start on the homelab (container asleep → `/health` 200) | 6.4 s | `curl` through Traefik + Sablier on the homelab |
 | Shots aimed at the drawn target, 150 ms, target strafing | **16/16, 16/16, 11/11** hits with lag compensation; 67 %, 70 %, 36 % without | `web/e2e/lagcomp.spec.ts`, two headless Chrome players ([ADR 4](docs/adr/0004-hitscan-and-lag-compensation.md)) |
 | Snapshot of 8 ships | 120 B full, 74 B as a delta (824 B as JSON) | `SizeComparisonTests` ([ADR 2](docs/adr/0002-websockets-and-a-hand-written-binary-protocol.md)) |
 | Server tick time, p50 / p99 | 8 players: 0.06 / 0.12 ms · 50: 0.19 / 0.29 ms · 200: 0.33 / 3.5 ms (budget 33.3 ms) | `src/Arena.LoadTest`, 60 s runs ([docs/perf](docs/perf/README.md)) |

@@ -9,6 +9,12 @@ async function quickPlay(page: Page, name: string) {
 }
 
 test('join quick play, receive snapshots, open the netcode overlay', async ({ page }) => {
+  // Anything the page loads must pass the CSP. (Cloudflare can inject its analytics beacon on the
+  // live site; it is blocked on purpose and ignored here.)
+  const violations: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /Content Security Policy|Failed to load resource/.test(m.text()) && !m.text().includes('cloudflareinsights')) violations.push(m.text());
+  });
   await quickPlay(page, 'E2E');
   const t0 = await page.evaluate(() => (window as any).__arena().session.latest.tick);
   await page.waitForTimeout(500);
@@ -18,6 +24,11 @@ test('join quick play, receive snapshots, open the netcode overlay', async ({ pa
   await page.keyboard.press('Backquote');
   await expect(page.locator('#overlay')).toBeVisible();
   await expect(page.getByLabel('Client prediction')).toBeChecked();
+
+  await page.goto('/about.html');
+  await expect(page.getByRole('heading', { name: 'About the netcode' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(violations).toEqual([]);
 });
 
 /**
