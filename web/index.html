@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="A browser arena game where the server decides everything: client prediction, reconciliation, interpolation and lag compensation you can switch off." />
+    <title>Netcode Arena</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 28 27 16 21 4 27Z' fill='%232de2ff'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <canvas id="game" aria-label="Arena. Move with WASD or arrow keys, aim with the mouse, click to fire."></canvas>
+
+    <div id="hud" hidden>
+      <div class="hud-top">
+        <span class="chip" id="hud-room"></span>
+        <span class="chip" id="hud-timer"></span>
+        <span class="chip" id="hud-score"></span>
+      </div>
+      <div class="hud-bottom">
+        <div class="bar"><span id="hud-hp"></span><span id="hud-shield"></span></div>
+        <span class="hint">Tab: scores · ~: netcode overlay · Esc: menu</span>
+      </div>
+      <div id="killfeed" aria-live="polite"></div>
+      <div id="banner" class="panel" hidden></div>
+    </div>
+
+    <div id="scoreboard" class="panel" hidden>
+      <h2>Scores</h2>
+      <table><thead><tr><th scope="col">Pilot</th><th scope="col">Kills</th><th scope="col">Deaths</th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <main id="menu" class="panel">
+      <h1>Netcode <span>Arena</span></h1>
+      <p class="pitch">The server decides everything. Your browser predicts, reconciles and interpolates, and you can switch each technique off to feel why it matters.</p>
+      <form id="menu-form">
+        <label for="name">Pilot name</label>
+        <input id="name" name="name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Pilot" />
+        <div class="actions">
+          <button type="submit" value="quick" class="primary">Quick play</button>
+          <button type="submit" value="create">Create private room</button>
+        </div>
+        <label for="code">Join a private room</label>
+        <div class="join">
+          <input id="code" name="code" maxlength="4" autocomplete="off" spellcheck="false" placeholder="CODE" pattern="[A-Za-z]{4}" />
+          <button type="submit" value="join">Join</button>
+        </div>
+        <p id="menu-error" class="error" role="alert"></p>
+      </form>
+      <p class="controls">WASD / arrows move · mouse aims · click fires</p>
+      <p class="links"><a href="/about.html">About the netcode</a> · <a href="https://github.com/Mathuverse/netcode-arena" rel="noopener" target="_blank">Source on GitHub</a></p>
+    </main>
+
+    <footer id="demo-bar">No data stored · rounds reset every 3 min · <a href="https://github.com/Mathuverse/netcode-arena" rel="noopener" target="_blank">source on GitHub</a></footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

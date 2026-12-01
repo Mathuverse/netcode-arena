@@ -2,22 +2,28 @@
 
 A browser arena game where the server decides everything, with client prediction, reconciliation, interpolation and lag compensation.
 
-> Work in progress. Phase 1 of 6 (shared deterministic simulation) is done; the game is not playable yet.
+> Work in progress. Phases 1–2 of 6 are done: the server runs the game and a basic client draws what it sends. Netcode techniques come in phase 3.
 
 ## Status
 | Phase | What | State |
 |---|---|---|
 | 1 | Deterministic simulation (C#) + TypeScript port of movement, proven identical by golden vectors | done |
-| 2 | Server game loop, rooms, binary protocol, naive client | next |
-| 3 | Prediction, reconciliation, interpolation, lag compensation, debug overlay | |
+| 2 | Server game loop (30 Hz), rooms and private codes, binary protocol with delta snapshots, naive client | done |
+| 3 | Prediction, reconciliation, interpolation, lag compensation, debug overlay | next |
 | 4 | Bots, rounds, art, sound, touch controls | |
 | 5 | Headless load tester and measured numbers | |
 | 6 | Container, homelab deployment, full README | |
 
+## Run locally
+```bash
+dotnet run --project src/Arena.Server --urls http://localhost:5080   # game server
+cd web && npm ci && npm run dev                                      # client on http://localhost:5173 (proxies /ws to the server)
+```
+
 ## Run the tests
 ```bash
-dotnet test                 # simulation, combat, determinism (10 000 ticks), golden vectors
-cd web && npm ci && npm test   # TypeScript movement must match the C# one bit for bit
+dotnet test                 # simulation, determinism, protocol, server integration (real WebSockets)
+cd web && npm ci && npm test   # TS movement and protocol must match the C# bytes and doubles exactly
 ```
 
 Licence: MIT.
