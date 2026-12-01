@@ -39,7 +39,7 @@ public sealed class ConnectionHandler(GameLoop loop, IOptions<ArenaOptions> opti
             return;
         }
 
-        string ip = ctx.Connection.RemoteIpAddress?.ToString() ?? "?";
+        string ip = ClientIp.Of(ctx, _opt);
         int perIp = _perIp.AddOrUpdate(ip, 1, (_, n) => n + 1);
         int total = Interlocked.Increment(ref _total);
         try

@@ -23,6 +23,9 @@ public sealed class ArenaOptions
 
     public string PortfolioOrigin { get; set; } = "https://mathuverse.dev";
 
+    /// <summary>Use Cloudflare's Cf-Connecting-IP header as the client address (homelab only).</summary>
+    public bool TrustCloudflareIpHeader { get; set; }
+
     /// <summary>Accept WebSocket connections from any localhost origin (Vite dev server, tests).</summary>
     public bool AllowLocalhostOrigins { get; set; } = true;
 }

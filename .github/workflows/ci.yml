@@ -26,7 +26,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: .NET tests (also checks the committed golden vectors)
+      - name: .NET tests (simulation, golden vectors, protocol, server over real WebSockets)
         run: dotnet test --configuration Release --logger "console;verbosity=normal"
       - name: Front end (TS/C# parity tests, typecheck, build)
         working-directory: web
@@ -34,3 +34,66 @@ jobs:
           npm ci --no-audit --no-fund
           npm test
           npm run build
+
+  e2e:
+    name: End-to-end (Playwright against the container)
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and start the image
+        run: |
+          docker buildx build --load -f docker/server.Dockerfile -t netcode-arena:ci .
+          docker run -d --name arena -p 8080:8080 --read-only --tmpfs /tmp --memory 384m --cpus 1 \
+            -e Arena__AllowedOrigins__0=http://localhost:8080 netcode-arena:ci
+          for i in $(seq 1 60); do curl -sf localhost:8080/health && break; sleep 1; done
+      - name: Playwright
+        working-directory: web
+        env:
+          ARENA_URL: http://localhost:8080
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npx playwright test e2e/arena.spec.ts
+      - name: Server log
+        if: failure()
+        run: docker logs arena
+
+  image:
+    name: Image (linux/amd64 + linux/arm64)
+    needs: [test, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/server.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/mathuverse/netcode-arena:main
+            ghcr.io/mathuverse/netcode-arena:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=Netcode Arena game server and browser client
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

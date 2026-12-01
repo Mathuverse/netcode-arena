@@ -2,6 +2,8 @@ using System.Threading.RateLimiting;
 using Arena.Server;
 using Microsoft.Extensions.Options;
 
+if (args is ["healthcheck", ..]) return await ClientIp.HealthcheckAsync(args.Length > 1 ? args[1] : "http://127.0.0.1:8080/health");
+
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<ArenaOptions>(builder.Configuration.GetSection(ArenaOptions.Section));
 builder.Services.AddSingleton<GameLoop>();
@@ -11,7 +13,7 @@ builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("api", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        ClientIp.Of(ctx, ctx.RequestServices.GetRequiredService<IOptions<ArenaOptions>>().Value),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
 });
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 1024); // no endpoint takes a body
@@ -66,5 +68,6 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.Run();
+return 0;
 
 public partial class Program;
