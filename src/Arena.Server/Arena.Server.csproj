@@ -9,6 +9,11 @@
     <ProjectReference Include="..\Arena.Protocol\Arena.Protocol.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Thread-pool workers normally spin before sleeping. With ~60 tiny socket work items per player
+         per second that spinning cost ~14 % of a core at 8 players (docs/perf/README.md). -->
+    <RuntimeHostConfigurationOption Include="System.Threading.ThreadPool.UnfairSemaphoreSpinLimit" Value="0" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Arena.Server.Tests" />
   </ItemGroup>
 </Project>

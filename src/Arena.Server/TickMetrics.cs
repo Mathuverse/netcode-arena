@@ -53,11 +53,16 @@ public sealed class TickMetrics
             var sorted = _micros.AsSpan(0, n).ToArray();
             Array.Sort(sorted);
             double P(double q) => n == 0 ? 0 : sorted[Math.Min(n - 1, (int)Math.Ceiling(q * n) - 1)];
-            return new MetricsReport(Ticks, n, P(0.5), P(0.99), n == 0 ? 0 : sorted[^1], Overruns, _rooms, _clients, Math.Round(_bytesPerClientPerSecond));
+            using var proc = System.Diagnostics.Process.GetCurrentProcess();
+            return new MetricsReport(
+                Ticks, n, P(0.5), P(0.99), n == 0 ? 0 : sorted[^1], Overruns, _rooms, _clients, Math.Round(_bytesPerClientPerSecond),
+                Math.Round(proc.WorkingSet64 / 1048576.0, 1), Math.Round(GC.GetTotalMemory(false) / 1048576.0, 1),
+                Math.Round(proc.TotalProcessorTime.TotalSeconds, 2), Environment.ProcessorCount);
         }
     }
 }
 
 public sealed record MetricsReport(
     long Ticks, int WindowTicks, double TickMicrosP50, double TickMicrosP99, double TickMicrosMax,
-    long Overruns, int Rooms, int Clients, double BytesPerClientPerSecond);
+    long Overruns, int Rooms, int Clients, double BytesPerClientPerSecond,
+    double WorkingSetMb, double ManagedHeapMb, double CpuSeconds, int Cpus);

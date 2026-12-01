@@ -115,9 +115,10 @@ public sealed class GameLoop(IOptions<ArenaOptions> options, ILogger<GameLoop> l
             long now = Stopwatch.GetTimestamp();
             if (now < next)
             {
-                // Sleep most of the wait, then yield; no busy spin (the homelab container has 1 CPU).
+                // Sleep through the wait in whole milliseconds and only yield for the last
+                // sub-millisecond: no busy spin (the homelab container has 1 CPU). Costs up to ~1 ms of tick jitter.
                 long ms = (next - now) * 1000 / Stopwatch.Frequency;
-                if (ms > 1) Thread.Sleep((int)ms - 1);
+                if (ms >= 1) Thread.Sleep((int)ms);
                 else Thread.Yield();
                 continue;
             }
