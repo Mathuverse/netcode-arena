@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Arena.Sim</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- One map file, read by the server (embedded) and the browser client (imported by Vite). -->
+    <EmbeddedResource Include="..\..\shared\map.json" LogicalName="map.json" />
+  </ItemGroup>
+</Project>

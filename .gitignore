@@ -1,0 +1,13 @@
+bin/
+obj/
+.env
+*.user
+.vs/
+.idea/
+node_modules/
+web/dist/
+src/Arena.Server/wwwroot/
+TestResults/
+test-results/
+playwright-report/
+.DS_Store
